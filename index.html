@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Neon Merge - Physics Puzzle</title>
+    <!-- Google Fonts for futuristic cyberpunk look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        rajdhani: ['Rajdhani', 'sans-serif'],
+                    },
+                    colors: {
+                        neonCyan: '#00f3ff',
+                        neonMagenta: '#ff007f',
+                        neonYellow: '#ffea00',
+                        neonGreen: '#39ff14',
+                        neonPurple: '#b026ff',
+                        neonOrange: '#ff5f1f',
+                        neonRed: '#ff3131',
+                        darkBg: '#050508',
+                        darkCard: '#0f0f1b',
+                    },
+                    boxShadow: {
+                        neonCyan: '0 0 15px rgba(0, 243, 255, 0.4)',
+                        neonMagenta: '0 0 15px rgba(255, 0, 127, 0.4)',
+                        neonGreen: '0 0 15px rgba(57, 255, 20, 0.4)',
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="style.css">
+    <!-- Matter.js Physics Engine & Supabase Backend CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-darkBg text-gray-100 font-rajdhani min-h-screen overflow-hidden flex flex-col items-center justify-center select-none relative">
+    
+    <!-- Background grid lines for retro cyber feel -->
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-950/20 via-darkBg to-darkBg -z-20"></div>
+    <div class="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] pointer-events-none -z-10 opacity-70"></div>
+    
+    <!-- Main game container wrapper -->
+    <div class="w-full max-w-[480px] px-4 flex flex-col items-center">
+        <!-- Header HUD -->
+        <header id="headerHUD" class="w-full flex justify-between items-center mb-2 px-2 transition-opacity duration-500">
+            <div>
+                <h1 class="text-3xl font-black font-orbitron tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-neonCyan via-neonPurple to-neonMagenta">
+                    NEON MERGE
+                </h1>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-xs text-neonCyan tracking-widest font-orbitron font-bold opacity-80 uppercase">
+                        Viral Physics Drop
+                    </p>
+                    <span class="text-xs font-bold text-neonYellow flex items-center gap-0.5" title="Neon Coins">
+                        🪙 <span id="coinCountHUD">0</span>
+                    </span>
+                    <span id="livesHUD" class="text-xs font-bold text-neonMagenta flex items-center gap-0.5 ml-1" title="Leben / Energie">
+                        ❤️ <span id="livesCountVal">5</span> <span id="livesCountdownVal" class="text-[10px] text-gray-400 font-semibold font-orbitron"></span>
+                    </span>
+                </div>
+            </div>
+            
+            <!-- Audio Toggle, Settings & Reset Button -->
+            <div class="flex items-center gap-2">
+                <button id="pauseBtn" class="p-2 border border-neonYellow/30 rounded-lg hover:border-neonYellow transition-all duration-300 hover:shadow-neonYellow bg-darkCard/80 backdrop-blur hidden" title="Spiel pausieren">
+                    <span class="text-neonYellow text-sm font-bold">⏸️</span>
+                </button>
+                <button id="settingsToggle" class="p-2 border border-neonPurple/30 rounded-lg hover:border-neonPurple transition-all duration-300 hover:shadow-neonPurple bg-darkCard/80 backdrop-blur" title="Einstellungen & Shop">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-neonPurple" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+                <button id="soundToggle" class="p-2 border border-neonCyan/30 rounded-lg hover:border-neonCyan transition-all duration-300 hover:shadow-neonCyan bg-darkCard/80 backdrop-blur" title="Ton umschalten">
+                    <svg id="volumeOnIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-neonCyan" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <svg id="volumeOffIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-neonMagenta hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Bar -->
+        <div id="statsBar" class="w-full grid grid-cols-4 gap-2 mb-3 transition-opacity duration-500">
+            <!-- Level -->
+            <div class="bg-darkCard/80 border border-neonGreen/20 rounded-xl p-2 flex flex-col items-center backdrop-blur shadow-neonGreen/5">
+                <span class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Level</span>
+                <span id="lvlVal" class="text-xl font-bold font-orbitron text-neonGreen">01</span>
+            </div>
+            <!-- Score -->
+            <div class="bg-darkCard/80 border border-neonCyan/20 rounded-xl p-2 flex flex-col items-center backdrop-blur shadow-neonCyan/5">
+                <span class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Score</span>
+                <span id="scoreVal" class="text-xl font-bold font-orbitron text-neonCyan">0000</span>
+            </div>
+            <!-- Next Shape Preview -->
+            <div class="bg-darkCard/80 border border-neonPurple/20 rounded-xl p-1 flex flex-col items-center justify-center backdrop-blur relative overflow-hidden">
+                <span class="text-[9px] uppercase font-bold text-gray-400 tracking-wider absolute top-1">Next</span>
+                <div class="w-10 h-10 mt-3 flex items-center justify-center">
+                    <canvas id="nextCanvas" width="40" height="40" class="w-10 h-10"></canvas>
+                </div>
+            </div>
+            <!-- Highscore -->
+            <div class="bg-darkCard/80 border border-neonMagenta/20 rounded-xl p-2 flex flex-col items-center backdrop-blur shadow-neonMagenta/5">
+                <span class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Record</span>
+                <span id="highVal" class="text-xl font-bold font-orbitron text-neonMagenta">0000</span>
+            </div>
+        </div>
+
+        <!-- Profile & Leaderboard Bar -->
+        <div id="profileBar" class="w-full flex justify-between items-center bg-darkCard/50 border border-white/5 rounded-xl px-3 py-1.5 mb-2.5 backdrop-blur transition-opacity duration-500">
+            <div class="flex items-center gap-2">
+                <div id="hudProfileFrame" class="w-8 h-8 rounded-full flex items-center justify-center bg-darkBg border-2 border-transparent relative">
+                    <div id="hudProfilePic" class="w-6 h-6 rounded-full flex items-center justify-center bg-neonCyan/10 font-bold text-neonCyan font-orbitron text-xs">A</div>
+                </div>
+                <span id="hudProfileName" class="text-xs font-bold font-orbitron text-white tracking-wide">Anonym</span>
+            </div>
+            <button id="hudLeaderboardBtn" class="px-3 py-1 bg-neonYellow/10 hover:bg-neonYellow/20 border border-neonYellow/30 hover:border-neonYellow text-neonYellow text-[10px] font-extrabold font-orbitron rounded-lg tracking-wider transition-all duration-300 hover:shadow-[0_0_8px_#ffea00] flex items-center gap-1">
+                🏆 RANGLISTE
+            </button>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="relative w-full aspect-[450/700] max-h-[70vh] bg-darkCard/50 border border-white/10 rounded-2xl overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] backdrop-blur-sm">
+            <canvas id="gameCanvas" class="w-full h-full block touch-none"></canvas>
+            
+            <!-- Warning / Line Indicator UI overlay -->
+            <div id="warningBar" class="absolute left-0 top-[15%] w-full h-[2px] bg-gradient-to-r from-transparent via-neonMagenta to-transparent opacity-0 transition-opacity duration-300 pointer-events-none"></div>
+
+            <!-- Settings & Shop Overlay -->
+            <div id="settingsOverlay" class="absolute inset-0 bg-darkBg/98 flex flex-col items-center justify-start p-4 text-center z-20 hidden overflow-y-auto transition-all duration-300 opacity-0 scrollbar-none">
+                <div class="w-full max-w-[340px] flex justify-between items-center mb-3 mt-2">
+                    <h2 class="text-2xl font-black font-orbitron tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-neonCyan to-neonPurple">
+                        MENU & SHOP
+                    </h2>
+                    <button id="closeSettingsBtn" class="text-gray-400 hover:text-white p-1 text-2xl font-bold font-orbitron">&times;</button>
+                </div>
+
+                <!-- Tabs -->
+                <div class="flex w-full max-w-[340px] border-b border-white/10 mb-4 font-bold text-xs">
+                    <button id="tabShopAccount" class="flex-1 py-2 text-neonCyan border-b-2 border-neonCyan">ACCOUNT</button>
+                    <button id="tabShopAudio" class="flex-1 py-2 text-gray-400 hover:text-white">AUDIO</button>
+                    <button id="tabShopStore" class="flex-1 py-2 text-gray-400 hover:text-white flex items-center justify-center gap-1">
+                        SHOP <span class="text-neonYellow">🪙</span>
+                    </button>
+                </div>
+
+                <!-- Account Tab Content -->
+                <div id="shopContentAccount" class="w-full max-w-[340px] space-y-4 flex flex-col">
+                    <div class="bg-darkCard/60 border border-white/5 rounded-xl p-4 text-left">
+                        <h3 class="text-sm font-bold text-neonCyan mb-2 font-orbitron">DEIN PROFIL</h3>
+                        <div class="flex items-center gap-3 mb-4">
+                            <!-- Avatar Preview -->
+                            <div id="currentAvatarFrame" class="w-12 h-12 rounded-full flex items-center justify-center bg-darkBg border-2 border-transparent relative">
+                                <div id="currentAvatarPic" class="w-10 h-10 rounded-full flex items-center justify-center bg-neonCyan/10 font-bold text-neonCyan font-orbitron">A</div>
+                            </div>
+                            <div>
+                                <div id="userAccountName" class="font-bold text-sm text-white font-orbitron">Anonymer Spieler</div>
+                                <div id="userAccountStatus" class="text-[10px] text-gray-400 font-medium">Nicht eingeloggt (Lokale Session)</div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <button id="btnGoogleLogin" class="w-full py-2 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-lg text-xs font-bold font-orbitron transition-all flex items-center justify-center gap-2">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M12.24 10.285V13.4h6.887c-.275 1.565-1.88 4.604-6.887 4.604-4.33 0-7.859-3.578-7.859-8s3.529-8 7.86-8c2.46 0 4.105 1.025 5.047 1.926l2.427-2.334C17.955 2.192 15.34 1 12.24 1 6.033 1 1 6.033 1 12.24s5.033 11.24 11.24 11.24c6.478 0 10.793-4.537 10.793-10.985 0-.743-.08-1.3-.176-1.857H12.24z"/></svg>
+                                MIT GOOGLE ANMELDEN
+                            </button>
+                            <button id="btnAppleLogin" class="w-full py-2 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-lg text-xs font-bold font-orbitron transition-all flex items-center justify-center gap-2">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.2.67-2.92 1.49-.63.73-1.18 1.87-1.03 2.97 1.12.09 2.27-.57 2.96-1.4z"/></svg>
+                                MIT APPLE ANMELDEN
+                            </button>
+                            <button id="btnLogout" class="w-full py-2 bg-neonRed/10 hover:bg-neonRed/20 text-neonRed border border-neonRed/20 rounded-lg text-xs font-bold font-orbitron transition-all hidden">
+                                ABMELDEN
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audio Tab Content -->
+                <div id="shopContentAudio" class="w-full max-w-[340px] space-y-3 flex flex-col hidden">
+                    <div class="bg-darkCard/60 border border-white/5 rounded-xl p-3 text-left">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Lautstärke</label>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs">🔊</span>
+                            <input id="volumeSlider" type="range" min="0" max="100" class="flex-1 accent-neonCyan bg-darkBg h-1 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="bg-darkCard/60 border border-white/5 rounded-xl p-3.5 text-left">
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-xs font-bold text-gray-300 font-orbitron uppercase tracking-wider">Hintergrundmusik</label>
+                            <span id="currentTrackLabel" class="text-[10px] font-bold text-neonCyan truncate max-w-[140px]">Kein Song</span>
+                        </div>
+                        <!-- Scrollable List of Tracks -->
+                        <div id="audioTabPlaylist" class="space-y-2 overflow-y-auto max-h-[160px] pr-1 scrollbar-thin">
+                            <!-- Filled dynamically in game.js -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Shop Tab Content -->
+                <div id="shopContentStore" class="w-full max-w-[340px] space-y-3 flex flex-col hidden">
+                    <!-- Coin indicator -->
+                    <div class="flex justify-between items-center bg-darkCard/80 border border-neonYellow/20 rounded-xl p-2.5 shadow-neonYellow/5">
+                        <span class="text-xs font-bold text-gray-300 font-orbitron">NEON-COINS:</span>
+                        <span class="text-lg font-black font-orbitron text-neonYellow flex items-center gap-1">
+                            🪙 <span id="shopCoinVal">0</span>
+                        </span>
+                    </div>
+
+                    <!-- Leben & Energie Kauf-Optionen -->
+                    <div class="bg-darkCard/60 border border-neonMagenta/20 rounded-xl p-2.5 text-left space-y-2">
+                        <div class="text-[10px] font-bold text-neonMagenta font-orbitron uppercase tracking-wider flex items-center gap-1">
+                            ❤️ LEBEN & ENERGIE
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <!-- Voll aufladen -->
+                            <div class="bg-darkBg/60 border border-white/5 p-1.5 rounded-lg flex flex-col justify-between items-center text-center">
+                                <span class="text-[9px] text-gray-300 font-bold">VOLL AUFLADEN</span>
+                                <span class="text-[7px] text-gray-500 mb-1">Alle 5 Leben herstellen</span>
+                                <button id="btnRefillLives" class="w-full py-1 bg-neonYellow/20 hover:bg-neonYellow/30 text-neonYellow border border-neonYellow/30 rounded text-[9px] font-bold flex items-center justify-center gap-0.5 transition-all">
+                                    🪙 150
+                                </button>
+                            </div>
+                            <!-- Unendliche Leben -->
+                            <div class="bg-darkBg/60 border border-white/5 p-1.5 rounded-lg flex flex-col justify-between items-center text-center">
+                                <span class="text-[9px] text-neonGreen font-bold">2H UNENDLICH</span>
+                                <span class="text-[7px] text-gray-500 mb-1">Kein Lebensverlust für 2 Std</span>
+                                <button id="btnInfiniteLives" class="w-full py-1 bg-green-500 hover:bg-green-600 text-white rounded text-[9px] font-bold shadow-[0_0_8px_rgba(34,197,94,0.4)] transition-all">
+                                    € 1.49
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shop Sub-tabs -->
+                    <div class="flex gap-2 text-[10px] font-bold border-b border-white/5 pb-2">
+                        <button id="btnSubTabAvatars" class="px-2.5 py-1 rounded bg-neonCyan/15 text-neonCyan border border-neonCyan/20">AVATARE</button>
+                        <button id="btnSubTabFrames" class="px-2.5 py-1 rounded text-gray-400 hover:text-white border border-white/5">RAHMEN</button>
+                        <button id="btnSubTabMusic" class="px-2.5 py-1 rounded text-gray-400 hover:text-white border border-white/5">MUSIK</button>
+                    </div>
+
+                    <!-- Sub Tab Content: Avatars -->
+                    <div id="shopSubAvatars" class="grid grid-cols-3 gap-2 overflow-y-auto max-h-[220px] pr-1 text-xs">
+                        <!-- Filled in game.js -->
+                    </div>
+
+                    <!-- Sub Tab Content: Frames -->
+                    <div id="shopSubFrames" class="grid grid-cols-2 gap-2 overflow-y-auto max-h-[220px] pr-1 text-xs hidden">
+                        <!-- Filled in game.js -->
+                    </div>
+
+                    <!-- Sub Tab Content: Music -->
+                    <div id="shopSubMusic" class="space-y-2 overflow-y-auto max-h-[220px] pr-1 text-xs text-left hidden">
+                        <!-- Filled in game.js -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Retention Loss Warning Modal -->
+            <div id="retentionOverlay" class="absolute inset-0 bg-darkBg/95 flex flex-col items-center justify-center p-6 text-center z-30 hidden transition-opacity duration-300 opacity-0">
+                <div class="w-16 h-16 mb-4 flex items-center justify-center rounded-full bg-gradient-to-br from-neonRed to-neonOrange animate-pulse shadow-neonRed/30 shadow-[0_0_20px]">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-lg font-black font-orbitron mb-2 tracking-widest text-neonRed">
+                    SCORE SICHERN!
+                </h3>
+                <p class="text-gray-300 mb-6 text-xs leading-relaxed max-w-[280px] font-semibold">
+                    Sichere deinen Score! Logge dich ein, sonst gehen deine Punkte und dein Platz auf der Rangliste nach dieser Session verloren!
+                </p>
+                <div class="space-y-2 w-full max-w-[280px] mb-6">
+                    <button id="retentionGoogleBtn" class="w-full py-2 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-lg text-xs font-bold font-orbitron transition-all flex items-center justify-center gap-2">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M12.24 10.285V13.4h6.887c-.275 1.565-1.88 4.604-6.887 4.604-4.33 0-7.859-3.578-7.859-8s3.529-8 7.86-8c2.46 0 4.105 1.025 5.047 1.926l2.427-2.334C17.955 2.192 15.34 1 12.24 1 6.033 1 1 6.033 1 12.24s5.033 11.24 11.24 11.24c6.478 0 10.793-4.537 10.793-10.985 0-.743-.08-1.3-.176-1.857H12.24z"/></svg>
+                        MIT GOOGLE ANMELDEN
+                    </button>
+                    <button id="retentionAppleBtn" class="w-full py-2 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-lg text-xs font-bold font-orbitron transition-all flex items-center justify-center gap-2">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.2.67-2.92 1.49-.63.73-1.18 1.87-1.03 2.97 1.12.09 2.27-.57 2.96-1.4z"/></svg>
+                        MIT APPLE ANMELDEN
+                    </button>
+                </div>
+                <button id="closeRetentionBtn" class="text-[10px] font-bold text-gray-500 hover:text-gray-300 tracking-wider font-orbitron uppercase border-b border-gray-600/30 pb-0.5 transition-all">
+                    SPÄTER ANMELDEN
+                </button>
+            </div>
+
+            <!-- HUD Leaderboard Overlay -->
+            <div id="hudLeaderboardOverlay" class="absolute inset-0 bg-darkBg/98 flex flex-col items-center justify-start p-4 text-center z-25 hidden overflow-y-auto transition-all duration-300 opacity-0 scrollbar-none">
+                <div class="w-full max-w-[340px] flex justify-between items-center mb-4 mt-2">
+                    <h2 class="text-2xl font-black font-orbitron tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-neonYellow via-neonOrange to-neonMagenta">
+                        LEADERBOARD
+                    </h2>
+                    <button id="closeHUDLeaderboardBtn" class="text-gray-400 hover:text-white p-1 text-2xl font-bold font-orbitron">&times;</button>
+                </div>
+                
+                <!-- Leaderboard Panel -->
+                <div class="w-full max-w-[340px] bg-darkCard/50 border border-white/5 rounded-xl p-3 flex flex-col flex-grow min-h-[220px] max-h-[300px]">
+                    <!-- Tabs -->
+                    <div class="flex justify-between items-center border-b border-white/5 pb-1.5 mb-1.5">
+                        <div class="flex gap-2 text-[10px] font-bold">
+                            <button id="hudTabWorldwide" class="px-2 py-0.5 border border-neonCyan text-neonCyan rounded-md bg-neonCyan/10">WELTWEIT</button>
+                            <button id="hudTabFriends" class="px-2 py-0.5 border border-white/10 text-gray-400 hover:text-white rounded-md">FREUNDE</button>
+                        </div>
+                    </div>
+                    <!-- Leaderboard list -->
+                    <div id="hudLeaderboardList" class="flex-grow overflow-y-auto text-[11px] space-y-1 pr-1 text-left scrollbar-thin">
+                        <div class="text-center text-gray-500 py-4 font-orbitron">Lädt...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Start Screen Overlay -->
+            <div id="startOverlay" class="absolute inset-0 bg-darkBg/95 flex flex-col items-center justify-center p-6 text-center z-10 transition-opacity duration-500">
+                <div class="w-16 h-16 mb-4 flex items-center justify-center rounded-full bg-gradient-to-br from-neonCyan to-neonPurple animate-pulse shadow-neonCyan/30 shadow-[0_0_15px]">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                    </svg>
+                </div>
+                <h2 class="text-3xl font-extrabold font-orbitron mb-2 tracking-widest text-white">
+                    NEON MERGE
+                </h2>
+                <p class="text-neonCyan mb-6 text-xs tracking-wide font-medium">
+                    Kombiniere leuchtende Formen zur ultimativen Fusion!
+                </p>
+                
+                <div class="flex flex-col gap-3 w-full max-w-[280px]">
+                    <button id="startBtn" class="w-full py-3 bg-gradient-to-r from-neonCyan to-neonPurple text-white font-orbitron font-extrabold rounded-xl border border-white/20 hover:scale-105 active:scale-95 transition-all duration-300 shadow-[0_0_20px_rgba(0,243,255,0.4)]">
+                        SPIELEN
+                    </button>
+                    
+                    <button id="startLoginBtn" class="w-full py-3 bg-darkCard border border-white/10 text-white font-orbitron font-bold rounded-xl hover:border-neonCyan transition-all flex items-center justify-center gap-2">
+                        <span id="startLoginBtnText">LOGIN / ACCOUNT</span>
+                    </button>
+                    
+                    <button id="startLeaderboardBtn" class="w-full py-3 bg-darkCard border border-white/10 text-white font-orbitron font-bold rounded-xl hover:border-neonYellow transition-all">
+                        RANGLISTE
+                    </button>
+                    
+                    <button id="startFriendsBtn" class="w-full py-3 bg-darkCard border border-white/10 text-white font-orbitron font-bold rounded-xl hover:border-neonMagenta transition-all">
+                        FREUNDE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pause Overlay -->
+            <div id="pauseOverlay" class="absolute inset-0 bg-darkBg/95 flex flex-col items-center justify-center p-6 text-center z-10 hidden transition-opacity duration-300 opacity-0">
+                <h2 class="text-3xl font-extrabold font-orbitron mb-6 tracking-widest text-neonYellow">
+                    SPIEL PAUSIERT
+                </h2>
+                
+                <div class="flex flex-col gap-3 w-full max-w-[280px]">
+                    <button id="resumeBtn" class="w-full py-3 bg-gradient-to-r from-neonCyan to-neonPurple text-white font-orbitron font-extrabold rounded-xl border border-white/20 hover:scale-105 active:scale-95 transition-all duration-300 shadow-[0_0_15px_rgba(0,243,255,0.3)]">
+                        WEITERSPIELEN
+                    </button>
+                    
+                    <button id="pauseLoginBtn" class="w-full py-3 bg-darkCard border border-white/10 text-white font-orbitron font-bold rounded-xl hover:border-neonCyan transition-all flex items-center justify-center gap-2">
+                        <span id="pauseLoginBtnText">LOGIN / ACCOUNT</span>
+                    </button>
+                    
+                    <button id="pauseLeaderboardBtn" class="w-full py-3 bg-darkCard border border-white/10 text-white font-orbitron font-bold rounded-xl hover:border-neonYellow transition-all">
+                        RANGLISTE
+                    </button>
+                    
+                    <button id="pauseFriendsBtn" class="w-full py-3 bg-darkCard border border-white/10 text-white font-orbitron font-bold rounded-xl hover:border-neonMagenta transition-all">
+                        FREUNDE
+                    </button>
+                    
+                    <button id="mainMenuBtn" class="w-full py-3 bg-neonRed/10 hover:bg-neonRed/20 text-neonRed border border-neonRed/20 font-orbitron font-bold rounded-xl transition-all">
+                        HAUPTMENÜ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div id="gameOverOverlay" class="absolute inset-0 bg-darkBg/95 flex flex-col items-center justify-start p-4 text-center z-10 hidden overflow-y-auto transition-opacity duration-500 opacity-0 scrollbar-none">
+                <h2 class="text-2xl font-black font-orbitron mt-2 tracking-widest text-neonMagenta">
+                    GAME OVER
+                </h2>
+                
+                <p id="newRecordMsg" class="text-neonYellow text-[10px] font-bold tracking-wider mb-2 animate-pulse hidden">
+                    ★ NEUER REKORD! ★
+                </p>
+
+                <!-- Score / Record displays -->
+                <div class="bg-darkCard/60 border border-white/5 rounded-xl p-2 mb-3 w-full max-w-[320px] flex justify-around text-xs">
+                    <div>
+                        <div class="text-gray-400 uppercase text-[9px]">Score</div>
+                        <div id="finalScore" class="text-lg font-bold font-orbitron text-neonCyan">0</div>
+                    </div>
+                    <div class="w-px bg-white/10"></div>
+                    <div>
+                        <div class="text-gray-400 uppercase text-[9px]">Level</div>
+                        <div id="finalLevel" class="text-lg font-bold font-orbitron text-neonGreen">1</div>
+                    </div>
+                    <div class="w-px bg-white/10"></div>
+                    <div>
+                        <div class="text-gray-400 uppercase text-[9px]">Record</div>
+                        <div id="finalRecord" class="text-lg font-bold font-orbitron text-neonMagenta">0</div>
+                    </div>
+                </div>
+
+                <!-- Leaderboard Entry Form -->
+                <div id="leaderboardForm" class="w-full max-w-[320px] mb-3 flex flex-col gap-1.5">
+                    <input id="playerNameInput" type="text" maxlength="16" placeholder="Dein Name (max. 16)" class="px-3 py-1.5 bg-darkCard/80 border border-white/10 rounded-lg text-xs font-semibold focus:outline-none focus:border-neonCyan text-center text-white font-orbitron">
+                    <button id="submitScoreBtn" class="py-1.5 bg-neonCyan/20 hover:bg-neonCyan/35 text-neonCyan border border-neonCyan/30 hover:border-neonCyan text-xs font-bold font-orbitron rounded-lg transition-all shadow-neonCyan/5">
+                        SCORE SPEICHERN
+                    </button>
+                </div>
+
+                <!-- Leaderboard Panel -->
+                <div class="w-full max-w-[320px] bg-darkCard/50 border border-white/5 rounded-xl p-2 flex flex-col flex-grow min-h-[160px] max-h-[220px]">
+                    <!-- Tabs -->
+                    <div class="flex justify-between items-center border-b border-white/5 pb-1.5 mb-1.5">
+                        <div class="flex gap-2 text-[10px] font-bold">
+                            <button id="tabWorldwide" class="px-2 py-0.5 border border-neonCyan text-neonCyan rounded-md bg-neonCyan/10">WELTWEIT</button>
+                            <button id="tabFriends" class="px-2 py-0.5 border border-white/10 text-gray-400 hover:text-white rounded-md">FREUNDE</button>
+                        </div>
+                        <button id="inviteBtn" class="text-[9px] font-bold text-neonPurple hover:text-white border border-neonPurple/20 hover:border-neonPurple rounded-md px-1.5 py-0.5 transition-all">
+                            EINLADEN
+                        </button>
+                    </div>
+                    <!-- Leaderboard list -->
+                    <div id="leaderboardList" class="flex-grow overflow-y-auto text-[11px] space-y-1 pr-1 text-left scrollbar-thin">
+                        <div class="text-center text-gray-500 py-4 font-orbitron">Lädt...</div>
+                    </div>
+                </div>
+
+                <!-- Share Buttons -->
+                <div class="flex gap-2 w-full max-w-[320px] my-3">
+                    <button id="shareWA" class="flex-1 py-2 bg-[#25D366]/20 hover:bg-[#25D366]/35 text-[#25D366] border border-[#25D366]/30 hover:border-[#25D366] text-xs font-bold font-orbitron rounded-lg transition-all flex items-center justify-center gap-1">
+                        WhatsApp
+                    </button>
+                    <button id="shareTG" class="flex-1 py-2 bg-[#0088cc]/20 hover:bg-[#0088cc]/35 text-[#0088cc] border border-[#0088cc]/30 hover:border-[#0088cc] text-xs font-bold font-orbitron rounded-lg transition-all flex items-center justify-center gap-1">
+                        Telegram
+                    </button>
+                </div>
+
+                <!-- Control Buttons -->
+                <button id="restartBtn" class="w-full max-w-[320px] py-2.5 bg-gradient-to-r from-neonMagenta to-neonOrange text-white font-orbitron font-extrabold rounded-lg border border-white/20 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-[0_0_15px_rgba(255,0,127,0.3)] text-sm mb-2">
+                    ERNEUT STARTEN
+                </button>
+            </div>
+        </div>
+
+        <!-- Merge Diagram / Guide -->
+        <footer class="w-full mt-3 bg-darkCard/55 border border-white/5 rounded-xl p-2 backdrop-blur">
+            <p class="text-[9px] uppercase font-bold text-center text-gray-500 tracking-wider mb-1">Neon Evolution Guide</p>
+            <div class="flex justify-between items-center px-1">
+                <!-- Evolution diagram: Mini dots of colored circles evolving -->
+                <div class="flex items-center gap-1 w-full justify-center opacity-85">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#00f3ff] inline-block shadow-[0_0_4px_#00f3ff]" title="Stufe 1"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-3.5 h-3.5 rounded-full bg-[#ff007f] inline-block shadow-[0_0_5px_#ff007f]" title="Stufe 2"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-4 h-4 rounded-full bg-[#ffea00] inline-block shadow-[0_0_6px_#ffea00]" title="Stufe 3"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-4.5 h-4.5 rounded-full bg-[#39ff14] inline-block shadow-[0_0_7px_#39ff14]" title="Stufe 4"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-5 h-5 rounded-full bg-[#ff5f1f] inline-block shadow-[0_0_8px_#ff5f1f]" title="Stufe 5"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-5.5 h-5.5 rounded-full bg-[#b026ff] inline-block shadow-[0_0_9px_#b026ff]" title="Stufe 6"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-6 h-6 rounded-full bg-[#ff3131] inline-block shadow-[0_0_10px_#ff3131]" title="Stufe 7"></span>
+                    <span class="text-gray-600 text-[8px]">&rarr;</span>
+                    <span class="w-7 h-7 rounded-full bg-[#e0115f] inline-block shadow-[0_0_11px_#e0115f]" title="Stufe 8"></span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Core Scripts -->
+    <script src="audio.js"></script>
+    <script src="render.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
