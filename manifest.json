@@ -1,0 +1,16 @@
+{
+  "name": "Neon Merge",
+  "short_name": "Neon Merge",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050508",
+  "theme_color": "#050508",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "Assets/avatars.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
