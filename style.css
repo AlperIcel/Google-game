@@ -41,7 +41,7 @@ body {
     .aspect-\[450\/700\] {
         aspect-ratio: auto !important;
         width: 100vw !important;
-        height: calc(100vh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+        height: calc(100vh - 240px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
         max-h: none !important;
         border-radius: 0 !important;
         border-left: none !important;
